@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MindFlow - AI Coach</title>
+    
+    <!-- iOS Web App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#F3F0FF">
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Poppins', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            light: '#C4B5FD', 
+                            primary: '#8B5CF6',
+                            dark: '#7C3AED',
+                            accent: '#34D399',
+                            pink: '#F472B6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { 
+            -webkit-tap-highlight-color: transparent; 
+            overscroll-behavior-y: none;
+            background-color: #F3F0FF;
+            height: 100vh;
+            height: 100dvh;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .task-item { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .chart-bar { 
+            transition: height 1s ease-out; 
+            min-height: 6px;
+        }
+        .safe-pb { padding-bottom: env(safe-area-inset-bottom); }
+        .pt-safe { padding-top: env(safe-area-inset-top); }
+    </style>
+</head>
+<body class="w-screen overflow-hidden flex flex-col items-center">
+
+    <div class="relative flex flex-col h-full w-full max-w-md bg-white shadow-2xl sm:rounded-[30px] overflow-hidden">
+        
+        <!-- Benachrichtigung -->
+        <div id="notificationToast" class="absolute top-12 left-1/2 -translate-x-1/2 w-[90%] bg-gray-900 text-white p-4 rounded-2xl shadow-2xl z-[110] flex items-center gap-3 hidden transform -translate-y-20 transition-all duration-300">
+            <div class="bg-green-500 rounded-full p-1"><i data-lucide="check" class="w-4 h-4 text-white"></i></div>
+            <div>
+                <h4 id="toastTitle" class="font-bold text-sm">Aktion</h4>
+                <p id="toastMessage" class="text-xs text-gray-300"></p>
+            </div>
+        </div>
+
+        <!-- Header -->
+        <div class="px-6 pt-12 pb-4 bg-gradient-to-b from-[#F3F0FF] to-white z-10 flex-shrink-0 pt-safe">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-500 text-[10px] font-bold uppercase tracking-widest">MindFlow Coach</p>
+                    <h1 class="text-2xl font-bold text-gray-800">Sascha Golparvari</h1>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-brand-light border-2 border-white shadow-md overflow-hidden cursor-pointer" onclick="switchView('profile')">
+                    <img src="https://api.dicebear.com/9.x/avataaars/svg?seed=Sascha" alt="Avatar" class="w-full h-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- Haupt-Scroll-Bereich -->
+        <div id="contentArea" class="flex-1 overflow-y-auto no-scrollbar relative px-6 pb-40">
+            
+            <!-- HOME VIEW -->
+            <div id="homeView" class="space-y-6 pt-2">
+                <!-- AI Energy Check -->
+                <div id="aiFocusCard" class="relative bg-gradient-to-br from-red-500 to-rose-600 rounded-[30px] p-6 text-white shadow-lg overflow-hidden min-h-[170px]">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-xl"></div>
+                    
+                    <div id="energyCheckState" class="relative z-10">
+                        <div class="flex items-center gap-2 mb-3">
+                            <span class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase backdrop-blur-sm">Check-in</span>
+                        </div>
+                        <h2 class="text-xl font-bold mb-4 leading-tight">Wie f&uuml;hlst du dich jetzt?</h2>
+                        <div class="flex gap-2">
+                            <button onclick="setEnergy('high')" class="flex-1 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-xl p-3 text-center transition-all active:scale-95"><div class="text-xl">🔋</div><div class="text-[10px] font-bold">Power</div></button>
+                            <button onclick="setEnergy('medium')" class="flex-1 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-xl p-3 text-center transition-all active:scale-95"><div class="text-xl">😐</div><div class="text-[10px] font-bold">Geht so</div></button>
+                            <button onclick="setEnergy('low')" class="flex-1 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-xl p-3 text-center transition-all active:scale-95"><div class="text-xl">🪫</div><div class="text-[10px] font-bold">M&uuml;de</div></button>
+                        </div>
+                    </div>
+
+                    <div id="focusResultState" class="hidden relative z-10">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1 pr-2">
+                                <div class="flex items-center gap-2 mb-3">
+                                    <span class="bg-white/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">Coach Tipp</span>
+                                    <button onclick="resetEnergyCheck()" class="text-white/70 p-1"><i data-lucide="rotate-ccw" class="w-3 h-3"></i></button>
+                                </div>
+                                <h2 id="focusTitle" class="text-lg font-bold leading-tight mb-2 text-white">...</h2>
+                                <p id="focusTip" class="text-white text-sm font-medium italic leading-relaxed"></p>
+                            </div>
+                            <div class="relative w-14 h-14 flex items-center justify-center flex-shrink-0">
+                                <svg class="w-full h-full" viewBox="0 0 64 64">
+                                    <circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,0.2)" stroke-width="6" fill="none"></circle>
+                                    <circle id="progressCircle" class="transform -rotate-90 origin-center" cx="32" cy="32" r="28" stroke="white" stroke-width="6" fill="none" stroke-dasharray="175.9" stroke-dashoffset="175.9" stroke-linecap="round"></circle>
+                                </svg>
+                                <span id="progressText" class="absolute text-[10px] font-bold text-white">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gewohnheiten -->
+                <div>
+                    <div class="flex items-center justify-between mb-3 px-1">
+                        <h3 class="font-bold text-lg text-gray-800">Gewohnheiten</h3>
+                        <button onclick="openModal('habitSettingsModal')" class="text-brand-primary p-2"><i data-lucide="plus-circle" class="w-5 h-5"></i></button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4" id="habitsGrid"></div>
+                </div>
+
+                <!-- To-Dos -->
+                <div>
+                    <div class="flex items-center justify-between mb-3 px-1">
+                        <h3 class="font-bold text-lg text-gray-800">Tagesziele</h3>
+                        <span id="dailyProgressText" class="text-xs font-bold text-brand-primary bg-brand-light/30 px-2 py-1 rounded-lg">0% erledigt</span>
+                    </div>
+                    <ul class="space-y-3" id="taskList"></ul>
+                </div>
+            </div>
+
+            <!-- GYM VIEW -->
+            <div id="gymView" class="hidden space-y-6 pt-4 animate-fade-in">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-bold text-lg text-gray-800">Dein Training</h3>
+                    <button onclick="openModal('trainingSettingsModal')" class="text-brand-primary bg-brand-light/20 p-2 rounded-lg">
+                        <i data-lucide="settings-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <!-- Day selector -->
+                <div id="daySelectorContainer" class="flex gap-2 overflow-x-auto no-scrollbar pb-2"></div>
+                
+                <div class="bg-gradient-to-br from-slate-800 to-slate-900 p-6 rounded-[30px] text-white shadow-lg relative overflow-hidden mb-4">
+                    <div class="flex items-center gap-4 relative z-10">
+                        <div class="bg-white/10 p-3 rounded-full"><i data-lucide="dumbbell" class="w-6 h-6"></i></div>
+                        <div>
+                            <h2 class="text-xl font-bold" id="workoutTitle">Push Day</h2>
+                            <p class="text-slate-400 text-xs uppercase" id="workoutSubtitle">Brust, Schulter, Trizeps</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Exercise List -->
+                <div id="gymPlannerContainer" class="space-y-4"></div>
+                
+                <button onclick="addWorkoutSlot()" class="w-full py-4 border-2 border-dashed border-gray-300 rounded-2xl text-gray-400 font-bold hover:border-brand-primary hover:text-brand-primary hover:bg-brand-light/10 transition-all flex items-center justify-center gap-2 mt-4">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i> &Uuml;bung hinzuf&uuml;gen
+                </button>
+            </div>
+
+            <!-- STATS VIEW -->
+            <div id="statsView" class="hidden space-y-6 pt-4 animate-fade-in">
+                <div class="text-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">Statistik</h2>
+                    <p class="text-gray-500 text-sm">Leistung der Woche</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-[30px] shadow-lg border border-gray-50">
+                    <div class="flex items-center justify-between mb-8">
+                        <h3 class="font-bold text-gray-800">Wochen-Fokus</h3>
+                        <span class="text-green-600 bg-green-50 px-2 py-1 rounded-md text-[10px] font-bold">+12%</span>
+                    </div>
+                    <div id="statsChartContainer" class="flex items-end justify-between h-48 gap-3 px-1">
+                        <!-- Balken per JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- PROFILE VIEW -->
+            <div id="profileView" class="hidden space-y-6 pt-4 animate-fade-in">
+                <div class="bg-white p-8 rounded-[30px] shadow-lg border border-gray-50">
+                    <h3 class="font-bold text-xl mb-6">Profil &amp; Ziele</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="text-xs font-bold text-gray-400 uppercase">Gewicht (kg)</label>
+                            <input type="number" id="startWeightInput" value="80" class="w-full text-2xl font-bold border-b-2 border-gray-100 py-2 outline-none focus:border-brand-primary">
+                        </div>
+                        <button onclick="saveProfile()" class="w-full bg-gray-900 text-white py-4 rounded-2xl font-bold shadow-xl">Speichern &amp; Berechnen</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Navigation -->
+        <div class="absolute bottom-0 left-0 w-full bg-white/95 backdrop-blur-md border-t border-gray-100 safe-pb z-50">
+            <div class="flex justify-between items-center h-20 px-4">
+                <button onclick="switchView('home')" id="navHome" class="flex-1 flex flex-col items-center justify-center text-brand-primary gap-1"><i data-lucide="home" class="w-6 h-6"></i><span class="text-[9px] font-bold">Home</span></button>
+                <button onclick="switchView('gym')" id="navGym" class="flex-1 flex flex-col items-center justify-center text-gray-400 gap-1"><i data-lucide="dumbbell" class="w-6 h-6"></i><span class="text-[9px] font-bold">Gym</span></button>
+                <button onclick="switchView('stats')" id="navStats" class="flex-1 flex flex-col items-center justify-center text-gray-400 gap-1"><i data-lucide="bar-chart-2" class="w-6 h-6"></i><span class="text-[9px] font-bold">Stats</span></button>
+                <button onclick="switchView('profile')" id="navProfile" class="flex-1 flex flex-col items-center justify-center text-gray-400 gap-1"><i data-lucide="user" class="w-6 h-6"></i><span class="text-[9px] font-bold">Profil</span></button>
+            </div>
+        </div>
+
+        <!-- MODALS -->
+        <!-- Add Task -->
+        <div id="addModal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-end justify-center">
+            <div class="bg-white w-full rounded-t-[30px] p-6 shadow-2xl animate-slide-up">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold">Neues To-Do</h3>
+                    <button onclick="closeModal('addModal')" class="p-2 bg-gray-100 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <input type="text" id="newTaskInput" placeholder="Was willst du erledigen?" class="w-full bg-gray-50 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-brand-primary mb-6 text-lg">
+                <button onclick="addNewTask()" class="w-full bg-brand-primary text-white py-4 rounded-2xl font-bold text-lg shadow-lg">Hinzuf&uuml;gen</button>
+            </div>
+        </div>
+
+        <!-- Habit Settings -->
+        <div id="habitSettingsModal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+            <div class="bg-white w-full max-w-sm rounded-[30px] p-6 shadow-2xl animate-popIn">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold">Neue Gewohnheit</h3>
+                    <button onclick="closeModal('habitSettingsModal')" class="p-2 bg-gray-100 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div class="space-y-4">
+                    <input type="text" id="newHabitName" placeholder="Name (z.B. Kreatin)" class="w-full bg-gray-50 p-4 rounded-xl outline-none border border-gray-100">
+                    <input type="text" id="newHabitGoal" placeholder="Ziel (z.B. 5g)" class="w-full bg-gray-50 p-4 rounded-xl outline-none border border-gray-100">
+                    <button onclick="addNewHabit()" class="w-full bg-brand-primary text-white py-4 rounded-xl font-bold">Hinzuf&uuml;gen</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exercise Selection Modal -->
+        <div id="exerciseModal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm h-[75vh] rounded-[30px] shadow-2xl flex flex-col overflow-hidden animate-popIn">
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                    <div><h3 class="text-xl font-bold">W&auml;hle &Uuml;bung</h3><p class="text-xs text-gray-500">Muskelgruppe w&auml;hlen</p></div>
+                    <button onclick="closeModal('exerciseModal')" class="p-2 bg-gray-100 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div id="muscleGroupList" class="flex-1 overflow-y-auto p-4 space-y-2"></div>
+                <div id="exerciseSelectionList" class="hidden flex-1 overflow-y-auto p-4 space-y-2">
+                    <button onclick="showMuscleGroups()" class="mb-4 text-xs font-bold text-gray-400 flex items-center gap-1"><i data-lucide="arrow-left" class="w-3 h-3"></i> Zur&uuml;ck</button>
+                    <div id="exerciseListContent" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Training Settings -->
+        <div id="trainingSettingsModal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-sm h-[80vh] rounded-[30px] shadow-2xl flex flex-col overflow-hidden animate-popIn">
+                <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                    <h3 class="text-xl font-bold">Wochenplan</h3>
+                    <button onclick="closeModal('trainingSettingsModal')" class="p-2 bg-gray-100 rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <div id="trainingDaysList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+                <div class="p-4 border-t border-gray-100 bg-white">
+                    <button onclick="saveTrainingSettings()" class="w-full bg-brand-primary text-white py-4 rounded-xl font-bold">Speichern</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Celebration Modal -->
+        <div id="celebrationModal" class="hidden absolute inset-0 bg-black/80 backdrop-blur-md z-[120] flex items-center justify-center p-6">
+            <div class="bg-white w-full max-w-sm p-8 rounded-[40px] text-center shadow-2xl relative overflow-hidden">
+                <div class="absolute -top-10 -left-10 w-32 h-32 bg-yellow-100 rounded-full opacity-50 blur-2xl"></div>
+                <div class="relative z-10">
+                    <div class="mx-auto w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mb-6 shadow-sm text-4xl">🏆</div>
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4">Tagesziel erreicht!</h3>
+                    <div class="bg-gray-50 p-6 rounded-2xl mb-6">
+                        <p id="celebQuote" class="text-lg font-medium italic text-gray-800 mb-2"></p>
+                        <p id="celebAuthor" class="text-[10px] font-bold text-brand-primary uppercase tracking-widest"></p>
+                    </div>
+                    <button onclick="closeModal('celebrationModal')" class="w-full bg-gray-900 text-white py-4 rounded-xl font-bold">Weiter so!</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        let tasks = [{id: 1, title: "Check-in erledigen", completed: false}, {id: 2, title: "Training loggen", completed: false}];
+        let habits = [
+            {id: 1, title: "Wasser", goal: "3L", icon: "droplet", color: "text-blue-500", bg: "bg-blue-50", completed: false},
+            {id: 2, title: "Creatin", goal: "5g", icon: "zap", color: "text-orange-500", bg: "bg-orange-50", completed: false}
+        ];
+
+        let weeklyPlan = {
+            "mon": { name: "Push Day", desc: "Brust, Schulter, Trizeps", slots: [] },
+            "wed": { name: "Legs Day", desc: "Beine, Waden", slots: [] },
+            "fri": { name: "Pull Day", desc: "R&uuml;cken, Bizeps", slots: [] }
+        };
+        let activeDay = "mon";
+        let activeSlotIndex = null;
+
+        const dayLabels = { "mon": "Mo", "tue": "Di", "wed": "Mi", "thu": "Do", "fri": "Fr", "sat": "Sa", "sun": "So" };
+        const workoutPresets = ["Push", "Pull", "Legs", "Ganzk&ouml;rper", "Cardio", "Pause"];
+        const exerciseDB = {
+            "Brust": ["Bankdr&uuml;cken", "Schr&auml;gbank", "Butterfly", "Dips"],
+            "Schulter": ["Schulterdr&uuml;cken", "Seitheben", "Facepulls"],
+            "R&uuml;cken": ["Klimmz&uuml;ge", "Latzug", "Rudern", "Kreuzheben"],
+            "Beine": ["Kniebeugen", "Beinpresse", "Beinstrecker", "Wadenheben"],
+            "Bizeps": ["Sz-Curls", "Hammercurls"],
+            "Trizeps": ["Trizepsdr&uuml;cken", "Skullcrusher"],
+            "Bauch": ["Crunches", "Beinheben"]
+        };
+
+        const moodQuotes = {
+            high: ["Nutze die Energie f&uuml;r dein schwerstes Ziel!", "Attacke! Heute ist dein Tag.", "Champions machen heute den Unterschied."],
+            medium: ["Schritt f&uuml;r Schritt ans Ziel.", "Dranbleiben lohnt sich immer.", "Konstanz schl&auml;gt Intensit&auml;t."],
+            low: ["Auch ein kleiner Schritt z&auml;hlt.", "Atme durch. Ein kleiner Sieg reicht heute.", "Ruhe ist Teil des Wachstums."]
+        };
+
+        const celebQuotes = [
+            {t: "Jeder hat einen Plan, bis er eins auf die Schnauze bekommt.", a: "Mike Tyson"},
+            {t: "Unm&ouml;glich ist nur ein Wort.", a: "Muhammad Ali"},
+            {t: "Der einzige Weg, Arbeit zu lieben, ist sie zu tun.", a: "Steve Jobs"}
+        ];
+
+        // --- CORE UI FUNCTIONS ---
+
+        function switchView(viewName) {
+            ['homeView', 'statsView', 'profileView', 'gymView'].forEach(v => {
+                const el = document.getElementById(v);
+                if(el) el.classList.add('hidden');
+            });
+            ['navHome', 'navStats', 'navProfile', 'navGym'].forEach(n => {
+                const el = document.getElementById(n);
+                if(el) el.classList.replace('text-brand-primary', 'text-gray-400');
+            });
+            
+            const targetView = document.getElementById(viewName + 'View');
+            if(targetView) targetView.classList.remove('hidden');
+            
+            const nav = document.getElementById('nav' + viewName.charAt(0).toUpperCase() + viewName.slice(1));
+            if(nav) nav.classList.replace('text-gray-400', 'text-brand-primary');
+            
+            if(viewName === 'stats') renderStatsChart();
+            if(viewName === 'gym') { renderDaySelector(); selectTrainingDay(activeDay); }
+        }
+
+        function showNotification(title, msg) {
+            const toast = document.getElementById('notificationToast');
+            document.getElementById('toastTitle').innerText = title;
+            document.getElementById('toastMessage').innerText = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.style.transform = "translate(-50%, 0)"; }, 10);
+            setTimeout(() => { 
+                toast.style.transform = "translate(-50%, -100%)";
+                setTimeout(() => { toast.classList.add('hidden'); }, 300)
+            }, 3000);
+        }
+
+        // --- HOME / TASKS ---
+
+        function updateGlobalProgress() {
+            const total = tasks.length + habits.length;
+            const done = tasks.filter(t => t.completed).length + habits.filter(h => h.completed).length;
+            const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+            
+            if(document.getElementById('dailyProgressText')) document.getElementById('dailyProgressText').innerText = pct + '% erledigt';
+            if(document.getElementById('progressCircle')) document.getElementById('progressCircle').style.strokeDashoffset = 175.9 - (pct / 100) * 175.9;
+            if(document.getElementById('progressText')) document.getElementById('progressText').innerText = pct + '%';
+            
+            if(pct === 100 && total > 0) {
+                const q = celebQuotes[Math.floor(Math.random() * celebQuotes.length)];
+                document.getElementById('celebQuote').innerHTML = `&bdquo;${q.t}&ldquo;`;
+                document.getElementById('celebAuthor').innerText = `— ${q.a}`;
+                setTimeout(() => {
+                    openModal('celebrationModal');
+                    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                }, 500);
+            }
+        }
+
+        function renderTasks() {
+            const list = document.getElementById('taskList');
+            if(!list) return;
+            list.innerHTML = tasks.map((t, i) => `
+                <li class="task-item bg-white p-4 rounded-2xl flex items-center gap-4 shadow-sm border border-gray-50">
+                    <div onclick="toggleTask(${i})" class="cursor-pointer w-6 h-6 rounded-full border-2 ${t.completed ? 'bg-brand-primary border-brand-primary' : 'border-gray-300'} flex items-center justify-center">
+                        ${t.completed ? '<i data-lucide="check" class="w-3 h-3 text-white"></i>' : ''}
+                    </div>
+                    <div class="flex-1 ${t.completed ? 'line-through text-gray-300' : 'text-gray-800 font-medium'}">${t.title}</div>
+                    <button onclick="deleteTask(${i})" class="text-gray-200"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </li>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderHabits() {
+            const grid = document.getElementById('habitsGrid');
+            if(!grid) return;
+            grid.innerHTML = habits.map(h => `
+                <div onclick="toggleHabit(${h.id})" class="habit-card bg-white p-4 rounded-[25px] flex flex-col items-center gap-2 border shadow-sm ${h.completed ? 'bg-green-50 border-green-200' : 'border-gray-50'}">
+                    <div class="w-10 h-10 ${h.completed ? 'bg-green-100 text-green-600' : h.bg + ' ' + h.color} rounded-full flex items-center justify-center transition-colors">
+                        <i data-lucide="${h.completed ? 'check' : h.icon}" class="w-5 h-5"></i>
+                    </div>
+                    <div class="text-center">
+                        <h4 class="font-bold text-gray-800 text-sm">${h.title}</h4>
+                        <span class="text-[10px] text-gray-400 font-bold uppercase">${h.goal}</span>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // --- GYM / TRAINING ---
+
+        function renderDaySelector() {
+            const container = document.getElementById('daySelectorContainer');
+            const order = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+            container.innerHTML = order.filter(d => weeklyPlan[d]).map(d => `
+                <button onclick="selectTrainingDay('${d}')" id="btn-${d}" class="flex-shrink-0 px-4 py-2 rounded-xl border font-bold text-sm transition-all whitespace-nowrap ${activeDay === d ? 'bg-brand-primary text-white border-brand-primary' : 'bg-white text-gray-400 border-gray-100'}">
+                    ${dayLabels[d]} (${weeklyPlan[d].name})
+                </button>
+            `).join('');
+        }
+
+        function selectTrainingDay(d) {
+            activeDay = d;
+            const plan = weeklyPlan[d];
+            document.getElementById('workoutTitle').innerText = plan.name;
+            document.getElementById('workoutSubtitle').innerHTML = plan.desc;
+            
+            // Highlight Buttons
+            document.querySelectorAll('#daySelectorContainer button').forEach(b => {
+                b.classList.remove('bg-brand-primary', 'text-white', 'border-brand-primary');
+                b.classList.add('bg-white', 'text-gray-400', 'border-gray-100');
+            });
+            document.getElementById('btn-' + d)?.classList.replace('bg-white', 'bg-brand-primary');
+            document.getElementById('btn-' + d)?.classList.replace('text-gray-400', 'text-white');
+            
+            renderGymSlots();
+        }
+
+        function renderGymSlots() {
+            const container = document.getElementById('gymPlannerContainer');
+            const slots = weeklyPlan[activeDay].slots;
+            
+            if(slots.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-400 text-xs py-4 italic">Noch keine &Uuml;bungen f&uuml;r heute geplant.</p>';
+                return;
+            }
+
+            container.innerHTML = slots.map((s, i) => {
+                if(!s.selected) {
+                    return `
+                        <div class="bg-gray-50 border-2 border-dashed border-gray-200 p-4 rounded-2xl flex items-center justify-center gap-3 text-gray-400 cursor-pointer" onclick="openExerciseSelector(${i})">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span class="text-sm font-bold">&Uuml;bung w&auml;hlen</span>
+                        </div>
+                    `;
+                } else {
+                    const logs = s.logs ? s.logs.map(l => `<span class="bg-brand-light text-brand-primary px-2 py-0.5 rounded-md text-[10px] font-bold">${l.kg}kg x ${l.reps}</span>`).join(' ') : '';
+                    return `
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                            <div class="flex justify-between items-start mb-3">
+                                <div><h4 class="font-bold text-gray-800">${s.selected}</h4></div>
+                                <button onclick="removeSlot(${i})" class="text-gray-300"><i data-lucide="x" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="flex gap-2 items-center mb-3">
+                                <input type="number" id="kg-${i}" placeholder="kg" class="w-full bg-gray-50 p-2 rounded-xl text-sm outline-none font-bold">
+                                <input type="number" id="reps-${i}" placeholder="Reps" class="w-full bg-gray-50 p-2 rounded-xl text-sm outline-none font-bold">
+                                <button onclick="logSet(${i})" class="bg-brand-primary text-white p-2 rounded-xl"><i data-lucide="send" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="flex flex-wrap gap-1">${logs}</div>
+                        </div>
+                    `;
+                }
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function addWorkoutSlot() {
+            weeklyPlan[activeDay].slots.push({ selected: null, logs: [] });
+            renderGymSlots();
+        }
+
+        function removeSlot(i) {
+            weeklyPlan[activeDay].slots.splice(i, 1);
+            renderGymSlots();
+        }
+
+        function logSet(i) {
+            const kg = document.getElementById(`kg-${i}`).value;
+            const reps = document.getElementById(`reps-${i}`).value;
+            if(kg && reps) {
+                if(!weeklyPlan[activeDay].slots[i].logs) weeklyPlan[activeDay].slots[i].logs = [];
+                weeklyPlan[activeDay].slots[i].logs.push({ kg, reps });
+                document.getElementById(`kg-${i}`).value = "";
+                document.getElementById(`reps-${i}`).value = "";
+                renderGymSlots();
+                showNotification("Satz gespeichert", `${kg}kg x ${reps} Wiederholungen`);
+            }
+        }
+
+        function openExerciseSelector(i) {
+            activeSlotIndex = i;
+            showMuscleGroups();
+            openModal('exerciseModal');
+        }
+
+        function showMuscleGroups() {
+            const list = document.getElementById('muscleGroupList');
+            list.innerHTML = Object.keys(exerciseDB).map(m => `
+                <button onclick="showExercisesFor('${m}')" class="w-full p-4 bg-white border border-gray-100 rounded-xl flex justify-between items-center group active:scale-95 transition-all">
+                    <span class="font-bold text-gray-700">${m}</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-gray-300"></i>
+                </button>
+            `).join('');
+            document.getElementById('muscleGroupList').classList.remove('hidden');
+            document.getElementById('exerciseSelectionList').classList.add('hidden');
+            lucide.createIcons();
+        }
+
+        function showExercisesFor(m) {
+            const list = document.getElementById('exerciseListContent');
+            list.innerHTML = exerciseDB[m].map(e => `
+                <button onclick="confirmExercise('${e}')" class="w-full p-4 bg-gray-50 rounded-xl text-left font-medium text-gray-700 active:bg-brand-light">
+                    ${e}
+                </button>
+            `).join('');
+            document.getElementById('muscleGroupList').classList.add('hidden');
+            document.getElementById('exerciseSelectionList').classList.remove('hidden');
+        }
+
+        function confirmExercise(name) {
+            weeklyPlan[activeDay].slots[activeSlotIndex].selected = name;
+            closeModal('exerciseModal');
+            renderGymSlots();
+        }
+
+        // --- STATS ---
+
+        function renderStatsChart() {
+            const container = document.getElementById('statsChartContainer');
+            if(!container) return;
+            const days = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+            const currentDayIndex = (new Date().getDay() + 6) % 7; 
+            const values = [40, 65, 85, 50, 90, 30, 20];
+            
+            container.innerHTML = days.map((day, i) => {
+                const isToday = i === currentDayIndex;
+                return `
+                    <div class="flex flex-col items-center gap-3 flex-1 h-full justify-end">
+                        <div class="w-full rounded-t-xl ${isToday ? 'bg-red-500 shadow-lg shadow-red-100' : 'bg-brand-primary opacity-30'}" 
+                             style="height: ${values[i]}%;"></div>
+                        <span class="text-[10px] font-bold ${isToday ? 'text-red-500' : 'text-gray-400'}">${day}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- LOGIC & ACTIONS ---
+
+        function toggleTask(i) { tasks[i].completed = !tasks[i].completed; renderTasks(); updateGlobalProgress(); }
+        function deleteTask(i) { tasks.splice(i, 1); renderTasks(); updateGlobalProgress(); }
+        function toggleHabit(id) { 
+            const h = habits.find(x => x.id === id);
+            if(h) h.completed = !h.completed;
+            renderHabits();
+            updateGlobalProgress();
+        }
+
+        function addNewTask() {
+            const input = document.getElementById('newTaskInput');
+            if(input.value.trim()) {
+                tasks.push({id: Date.now(), title: input.value.trim(), completed: false});
+                input.value = "";
+                closeModal('addModal');
+                renderTasks();
+                updateGlobalProgress();
+                showNotification("Ziel gesetzt", "Viel Erfolg beim Umsetzen!");
+            }
+        }
+
+        function addNewHabit() {
+            const name = document.getElementById('newHabitName').value.trim();
+            const goal = document.getElementById('newHabitGoal').value.trim();
+            if(name) {
+                habits.push({ id: Date.now(), title: name, goal: goal || "Erledigt", icon: "zap", color: "text-brand-primary", bg: "bg-brand-light/20", completed: false });
+                document.getElementById('newHabitName').value = "";
+                document.getElementById('newHabitGoal').value = "";
+                renderHabits();
+                updateGlobalProgress();
+                closeModal('habitSettingsModal');
+                showNotification("Gespeichert", name + " hinzugef&uuml;gt.");
+            }
+        }
+
+        function setEnergy(level) {
+            document.getElementById('energyCheckState').classList.add('hidden');
+            document.getElementById('focusResultState').classList.remove('hidden');
+            const q = moodQuotes[level][Math.floor(Math.random() * moodQuotes[level].length)];
+            document.getElementById('focusTitle').innerText = level === 'high' ? 'Power Modus' : 'Fokus & Balance';
+            document.getElementById('focusTip').innerHTML = `&bdquo;${q}&ldquo;`;
+        }
+
+        function resetEnergyCheck() {
+            document.getElementById('energyCheckState').classList.remove('hidden');
+            document.getElementById('focusResultState').classList.add('hidden');
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // Start
+        window.onload = function() {
+            lucide.createIcons();
+            renderTasks();
+            renderHabits();
+            updateGlobalProgress();
+            switchView('home');
+        };
+
+    </script>
+</body>
+</html>
